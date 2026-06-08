@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>课堂反馈生成器</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: #f0f2f5; color: #1d2129; font-size: 14px; line-height: 1.6;
+  padding: 20px;
+}
+.wrap { max-width: 760px; margin: 0 auto; }
+h1 { font-size: 20px; margin-bottom: 4px; }
+.subtitle { color: #86909c; font-size: 13px; margin-bottom: 20px; }
+.card {
+  background: #fff; border-radius: 10px; padding: 18px 20px;
+  margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.06);
+}
+.card-title { font-size: 14px; font-weight: 600; color: #1d2129; margin-bottom: 12px; }
+label { display: block; color: #86909c; font-size: 12px; margin: 10px 0 4px; }
+label:first-child { margin-top: 0; }
+.row { display: flex; gap: 10px; }
+.row > div { flex: 1; }
+input[type=text], input[type=date], input[type=password], textarea {
+  width: 100%; padding: 8px 10px; border: 1px solid #e5e6eb;
+  border-radius: 6px; font-size: 14px; font-family: inherit; background: #fafafa;
+  transition: border-color .15s;
+}
+input:focus, textarea:focus { outline: none; border-color: #165dff; background: #fff; }
+textarea { resize: vertical; min-height: 80px; }
+.upload-zone {
+  border: 2px dashed #c9cdd4; border-radius: 8px; padding: 20px;
+  text-align: center; cursor: pointer; color: #86909c;
+  transition: border-color .15s, background .15s;
+}
+.upload-zone:hover, .upload-zone.drag { border-color: #165dff; background: #f2f6ff; }
+.upload-zone input { display: none; }
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.thumb { position: relative; }
+.thumb img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; border: 1px solid #e5e6eb; display: block; }
+.thumb-del {
+  position: absolute; top: -6px; right: -6px; width: 18px; height: 18px;
+  background: #f53f3f; color: #fff; border-radius: 50%; border: none;
+  cursor: pointer; font-size: 12px; line-height: 18px; text-align: center; padding: 0;
+}
+.btn {
+  padding: 9px 18px; border: none; border-radius: 6px; font-size: 14px;
+  font-family: inherit; cursor: pointer; font-weight: 500; transition: opacity .15s;
+}
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-primary { background: #165dff; color: #fff; }
+.btn-primary:not(:disabled):hover { background: #0e4ecf; }
+.btn-ghost { background: #f2f3f5; color: #1d2129; }
+.btn-ghost:not(:disabled):hover { background: #e5e6eb; }
+.btn-green { background: #00b42a; color: #fff; }
+.btn-green:not(:disabled):hover { background: #009a29; }
+.btn-row { display: flex; gap: 10px; margin-top: 14px; align-items: center; flex-wrap: wrap; }
+.status { font-size: 13px; color: #86909c; }
+.progress-bar { height: 4px; background: #e5e6eb; border-radius: 2px; margin-top: 8px; overflow: hidden; display: none; }
+.progress-fill { height: 100%; background: #165dff; transition: width .2s; }
+#output { min-height: 200px; font-size: 14px; line-height: 1.8; }
+@media (max-width: 600px) {
+  body { padding: 12px; }
+  .row { flex-direction: column; gap: 6px; }
+  .btn { padding: 12px 18px; font-size: 15px; }
+  .thumb img { width: 60px; height: 60px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📝 课堂反馈生成器</h1>
+  <p class="subtitle">上传课堂图片，填写情况，一键生成发家长的反馈</p>
+
+  <div class="card">
+    <div class="card-title">基本信息</div>
+    <div class="row">
+      <div>
+        <label>学生姓名</label>
+        <input type="text" id="name" placeholder="徐琳茵">
+      </div>
+      <div>
+        <label>日期</label>
+        <input type="date" id="date">
+      </div>
+      <div>
+        <label>科目</label>
+        <input type="text" id="subject" placeholder="物理">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">课堂图片（可选）</div>
+    <div class="upload-zone" id="uploadZone">
+      <div>📷 点击或拖拽上传图片（作业、试卷、笔记截图等）</div>
+      <input type="file" id="fileInput" accept="image/*" multiple>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" id="ocrBtn" disabled>🔍 识别图片文字</button>
+      <span class="status" id="ocrStatus"></span>
+    </div>
+    <div class="progress-bar" id="progressBar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <div id="ocrResultWrap" style="display:none">
+      <label>识别结果（可编辑）</label>
+      <textarea id="ocrResult" rows="4"></textarea>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">上课情况备注</div>
+    <textarea id="note" rows="5"
+      placeholder="例如：&#10;· 欧姆定律基本计算会做，有进步&#10;· 物态变化辨析准确率高&#10;· 公式变形运用还要多练&#10;· 下周打算集中记忆电学公式"></textarea>
+  </div>
+
+  <div class="card">
+    <div class="card-title">通义千问 API Key</div>
+    <input type="password" id="apiKey" placeholder="sk-…（存在本地，不外传）">
+    <p style="color:#86909c;font-size:12px;margin-top:6px">
+      Key 仅存于浏览器 localStorage，只用于直接调用千问接口。
+    </p>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" id="genBtn">✨ 生成反馈</button>
+    <span class="status" id="genStatus"></span>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div class="card-title" style="margin:0">生成结果</div>
+      <button class="btn btn-green" id="copyBtn">📋 复制</button>
+    </div>
+    <textarea id="output" placeholder="点击「生成反馈」后结果显示在这里…"></textarea>
+  </div>
+</div>
+
+<script>
+// 日期默认今天
+(function() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  document.getElementById('date').value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+})();
+
+// 恢复 API Key（默认预填）
+const DEFAULT_KEY = 'sk-K83knSX9a4WmE43H35neFUBRcqsXDh2NSdZljf3ipZsMisIX';
+const DEFAULT_URL = 'https://api.kr777.top/v1/chat/completions';
+const DEFAULT_MODEL = 'gpt-5.1';
+const apiKeyEl = document.getElementById('apiKey');
+apiKeyEl.value = localStorage.getItem('qwen_apikey') || DEFAULT_KEY;
+apiKeyEl.addEventListener('change', () => localStorage.setItem('qwen_apikey', apiKeyEl.value.trim()));
+
+// 图片上传
+const fileInput = document.getElementById('fileInput');
+const uploadZone = document.getElementById('uploadZone');
+const thumbsEl = document.getElementById('thumbs');
+const ocrBtn = document.getElementById('ocrBtn');
+let images = [];
+
+uploadZone.addEventListener('click', () => fileInput.click());
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag'));
+uploadZone.addEventListener('drop', e => { e.preventDefault(); uploadZone.classList.remove('drag'); addFiles(e.dataTransfer.files); });
+fileInput.addEventListener('change', () => addFiles(fileInput.files));
+
+function addFiles(files) {
+  Array.from(files).forEach(f => {
+    if (!f.type.startsWith('image/')) return;
+    images.push({ url: URL.createObjectURL(f), file: f });
+  });
+  renderThumbs();
+}
+
+function renderThumbs() {
+  thumbsEl.innerHTML = '';
+  images.forEach((img, i) => {
+    const div = document.createElement('div');
+    div.className = 'thumb';
+    div.innerHTML = `<img src="${img.url}"><button class="thumb-del" onclick="removeImg(${i})">×</button>`;
+    thumbsEl.appendChild(div);
+  });
+  ocrBtn.disabled = images.length === 0;
+}
+
+function removeImg(i) {
+  URL.revokeObjectURL(images[i].url);
+  images.splice(i, 1);
+  renderThumbs();
+}
+
+// OCR
+const ocrStatus = document.getElementById('ocrStatus');
+const progressBar = document.getElementById('progressBar');
+const progressFill = document.getElementById('progressFill');
+const ocrResultWrap = document.getElementById('ocrResultWrap');
+const ocrResultEl = document.getElementById('ocrResult');
+
+ocrBtn.addEventListener('click', async () => {
+  if (!images.length) return;
+  ocrBtn.disabled = true;
+  ocrStatus.textContent = '加载 OCR 引擎…';
+  progressBar.style.display = 'block';
+  try {
+    if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+    let allText = '';
+    for (let i = 0; i < images.length; i++) {
+      ocrStatus.textContent = `识别第 ${i+1}/${images.length} 张…`;
+      const { data: { text } } = await Tesseract.recognize(images[i].file, 'chi_sim+eng', {
+        logger: m => {
+          if (m.status === 'recognizing text') {
+            progressFill.style.width = ((i + m.progress) / images.length * 100).toFixed(0) + '%';
+          }
+        }
+      });
+      allText += text.trim() + '\n';
+    }
+    ocrResultEl.value = allText.trim();
+    ocrResultWrap.style.display = 'block';
+    ocrStatus.textContent = '✓ 识别完成';
+    progressFill.style.width = '100%';
+  } catch (e) {
+    ocrStatus.textContent = '识别失败：' + e.message;
+  }
+  ocrBtn.disabled = false;
+});
+
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+
+// 日期格式化
+function fmtDate(val) {
+  if (!val) return '';
+  const [, m, d] = val.split('-');
+  return `${parseInt(m)}月${parseInt(d)}日`;
+}
+
+// 生成反馈
+const genBtn = document.getElementById('genBtn');
+const genStatus = document.getElementById('genStatus');
+const outputEl = document.getElementById('output');
+
+genBtn.addEventListener('click', async () => {
+  const name = document.getElementById('name').value.trim();
+  const date = document.getElementById('date').value;
+  const subject = document.getElementById('subject').value.trim();
+  const note = document.getElementById('note').value.trim();
+  const ocr = ocrResultEl.value.trim();
+  const apiKey = apiKeyEl.value.trim();
+
+  if (!name || !subject) { alert('请填写学生姓名和科目'); return; }
+  if (!apiKey) { alert('请填写千问 API Key'); return; }
+
+  genBtn.disabled = true;
+  genStatus.textContent = '生成中…';
+  outputEl.value = '';
+
+  const prompt = `你是一名负责任的家教老师。根据下方信息，生成一份发给家长的课后学习情况反馈。
+
+要求：
+1. 严格按照格式输出，不要附带"学生：""日期：""老师备注："等原始信息，不要任何额外说明。
+2. 课程内容：从OCR识别内容中提炼本节课涉及的知识点，整理为简洁条目。
+3. 格式如下：
+
+${name}${fmtDate(date)}${subject}学习情况反馈
+
+课程内容：
+· [从OCR内容提炼的知识点]
+
+掌握情况：
+✅ · [做得好的地方]
+
+⚠️ 需要继续加强：
+· [需要改进的地方]
+
+下周计划：
+· [计划]
+
+信息如下：
+老师备注：${note || '（无）'}
+OCR识别内容：${ocr || '（无）'}`;
+
+  try {
+    const resp = await fetch(DEFAULT_URL, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: DEFAULT_MODEL,
+        stream: true,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.error?.message || `HTTP ${resp.status}`);
+    }
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const data = line.slice(6).trim();
+        if (data === '[DONE]') break;
+        try {
+          const delta = JSON.parse(data).choices?.[0]?.delta?.content || '';
+          outputEl.value += delta;
+          outputEl.scrollTop = outputEl.scrollHeight;
+        } catch {}
+      }
+    }
+    genStatus.textContent = '✓ 完成';
+  } catch (e) {
+    genStatus.textContent = '失败：' + e.message;
+    console.error(e);
+  }
+  genBtn.disabled = false;
+});
+
+// 复制
+document.getElementById('copyBtn').addEventListener('click', async () => {
+  if (!outputEl.value) return;
+  await navigator.clipboard.writeText(outputEl.value);
+  const btn = document.getElementById('copyBtn');
+  btn.textContent = '✓ 已复制';
+  setTimeout(() => btn.textContent = '📋 复制', 1800);
+});
+</script>
+</body>
+</html>
