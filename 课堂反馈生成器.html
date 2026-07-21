@@ -119,10 +119,10 @@ textarea { resize: vertical; min-height: 80px; }
   </div>
 
   <div class="card">
-    <div class="card-title">通义千问 API Key</div>
+    <div class="card-title">API Key</div>
     <input type="password" id="apiKey" placeholder="sk-…（存在本地，不外传）">
     <p style="color:#86909c;font-size:12px;margin-top:6px">
-      Key 仅存于浏览器 localStorage，只用于直接调用千问接口。
+      Key 仅存于浏览器 localStorage，只用于直接调用接口。
     </p>
   </div>
 
@@ -141,6 +141,16 @@ textarea { resize: vertical; min-height: 80px; }
 </div>
 
 <script>
+// ============================================================
+//  配置（与 ResumeMind 保持一致）
+// ============================================================
+const DEFAULT_KEY = 'sk-jvfle0SugUE9KMcrvtcpIGX7JgUUJhhGtA5n6n4RYF46hJ1d';
+const DEFAULT_URL = 'https://api.kr777.top/v1/chat/completions';
+const DEFAULT_MODEL = 'gpt-5.4';
+
+// ============================================================
+//  初始化
+// ============================================================
 // 日期默认今天
 (function() {
   const d = new Date();
@@ -149,9 +159,6 @@ textarea { resize: vertical; min-height: 80px; }
 })();
 
 // 恢复 API Key（默认预填）
-const DEFAULT_KEY = 'sk-K83knSX9a4WmE43H35neFUBRcqsXDh2NSdZljf3ipZsMisIX';
-const DEFAULT_URL = 'https://api.kr777.top/v1/chat/completions';
-const DEFAULT_MODEL = 'gpt-5.1';
 const apiKeyEl = document.getElementById('apiKey');
 apiKeyEl.value = localStorage.getItem('qwen_apikey') || DEFAULT_KEY;
 apiKeyEl.addEventListener('change', () => localStorage.setItem('qwen_apikey', apiKeyEl.value.trim()));
@@ -259,7 +266,7 @@ genBtn.addEventListener('click', async () => {
   const apiKey = apiKeyEl.value.trim();
 
   if (!name || !subject) { alert('请填写学生姓名和科目'); return; }
-  if (!apiKey) { alert('请填写千问 API Key'); return; }
+  if (!apiKey) { alert('请填写 API Key'); return; }
 
   genBtn.disabled = true;
   genStatus.textContent = '生成中…';
